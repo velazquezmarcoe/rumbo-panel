@@ -12,6 +12,8 @@ const TABLAS = [
   'CREATE TABLE IF NOT EXISTS lugares(s TEXT NOT NULL,l TEXT NOT NULL,seg INTEGER NOT NULL,PRIMARY KEY(s,l)) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS comentarios(id TEXT PRIMARY KEY,t INTEGER NOT NULL,en TEXT NOT NULL,disp TEXT NOT NULL,m INTEGER NOT NULL,txt TEXT NOT NULL,firma TEXT NOT NULL,pub INTEGER NOT NULL,leido INTEGER NOT NULL DEFAULT 0)',
   'CREATE INDEX IF NOT EXISTS com_t ON comentarios(t)',
+  // sesiones de tele, PC o tablet manejadas con celulares: cuántos hubo a la vez y cuánto tiempo
+  'CREATE TABLE IF NOT EXISTS mandos(s TEXT NOT NULL,a TEXT NOT NULL,n INTEGER NOT NULL,seg INTEGER NOT NULL,PRIMARY KEY(s,a)) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS ajustes(k TEXT PRIMARY KEY,v TEXT NOT NULL)'
 ];
 // La primera vez no hay tablas: se crean solas y se repite el pedido.
@@ -42,9 +44,11 @@ async function visita(o, db) {
   if (!ID.test(o.u) || !ID.test(o.s) || !LUGAR.test(o.en) || !DISP.includes(o.disp)) return false;
   const n = ahora(), ult = n - ent(o.hu, 60 * DIA), ini = Math.min(ult, n - ent(o.hi, 60 * DIA)), seg = Math.min(ent(o.seg, DIA), ult - ini + 60);
   const L = Object.entries(o.l && typeof o.l === 'object' ? o.l : {}).filter(([k, v]) => LUGAR.test(k) && ent(v, DIA) > 0).slice(0, 60);
+  const C = Object.entries(o.m && typeof o.m === 'object' ? o.m : {}).filter(([k, v]) => Object.hasOwn(APPS, k) && Array.isArray(v) && ent(v[0], 12) > 0).slice(0, 10);
   await db.batch([
     db.prepare('INSERT INTO sesiones(s,u,ini,ult,seg,disp,en) VALUES(?,?,?,?,?,?,?) ON CONFLICT(s) DO UPDATE SET ult=max(ult,excluded.ult),seg=max(seg,excluded.seg),en=excluded.en').bind(o.s, o.u, ini, ult, seg, o.disp, o.en),
-    ...L.map(([k, v]) => db.prepare('INSERT INTO lugares(s,l,seg) VALUES(?,?,?) ON CONFLICT(s,l) DO UPDATE SET seg=max(seg,excluded.seg)').bind(o.s, k, ent(v, DIA)))
+    ...L.map(([k, v]) => db.prepare('INSERT INTO lugares(s,l,seg) VALUES(?,?,?) ON CONFLICT(s,l) DO UPDATE SET seg=max(seg,excluded.seg)').bind(o.s, k, ent(v, DIA))),
+    ...C.map(([k, v]) => db.prepare('INSERT INTO mandos(s,a,n,seg) VALUES(?,?,?,?) ON CONFLICT(s,a) DO UPDATE SET n=max(n,excluded.n),seg=max(seg,excluded.seg)').bind(o.s, k, ent(v[0], 12), ent(v[1], DIA)))
   ]);
   return true;
 }
@@ -85,10 +89,11 @@ async function datos(dias, app, db) {
     q(`SELECT substr(l.l,1,instr(l.l,':')-1) k,SUM(l.seg) seg,COUNT(DISTINCT x.u) u ${J} GROUP BY k ORDER BY seg DESC`, d0, g),
     q(`SELECT disp,COUNT(DISTINCT u) n FROM ${S} WHERE ult>=? GROUP BY disp ORDER BY n DESC`, d0),
     q('SELECT id,t,en,disp,m,txt,firma,pub,leido FROM comentarios WHERE en GLOB ? ORDER BY t DESC LIMIT 200', g),
+    q(`SELECT COUNT(*) t,COALESCE(SUM(m.n=1),0) uno,COALESCE(SUM(m.n>1),0) mas,COALESCE(SUM(m.seg),0) seg,COALESCE(MAX(m.n),0) mx FROM ${S} x LEFT JOIN (SELECT s,MAX(n) n,SUM(seg) seg FROM mandos WHERE a GLOB ?2 GROUP BY s) m ON m.s=x.s WHERE x.ult>=?1 AND x.disp<>'cel'`, d0, app || '*'),
     ...enVivo(db, app)
   ]);
   const r = R.map(x => x.results);
-  return {t: n, app, desde: dg, hasta: hoy, res: r[0][0], med: r[1][0] ? r[1][0].seg : 0, nuevos: r[2][0].n, dias: r[3], lug: r[4], par: r[5], dia: r[6], apps: r[7], disp: r[8], com: r[9], vivo: r[10], sin: r[11][0].n};
+  return {t: n, app, desde: dg, hasta: hoy, res: r[0][0], med: r[1][0] ? r[1][0].seg : 0, nuevos: r[2][0].n, dias: r[3], lug: r[4], par: r[5], dia: r[6], apps: r[7], disp: r[8], com: r[9], man: r[10][0], vivo: r[11], sin: r[12][0].n};
 }
 
 /* clave: la cookie lleva el vencimiento firmado con la misma clave, así cambiarla cierra todas las sesiones */
