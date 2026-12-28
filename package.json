@@ -1,0 +1,14 @@
+{
+  "name": "rumbo-panel",
+  "private": true,
+  "type": "module",
+  "description": "Panel de Marco: visitas anónimas y comentarios de Rumbo al arca y Rumbo y Propósito",
+  "scripts": {"deploy": "wrangler deploy"},
+  "devDependencies": {"wrangler": "^4.36.0"},
+  "cloudflare": {
+    "bindings": {
+      "PANEL_CLAVE": {"description": "La clave con la que vas a entrar al panel. Inventá una de 12 letras o más, que no uses en otro lado, y guardala."},
+      "DB": {"description": "Donde se guardan las visitas y los comentarios. Dejalo como está."}
+    }
+  }
+}
