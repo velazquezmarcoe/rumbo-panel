@@ -3,6 +3,7 @@
 import {PANEL, ENTRADA, CLAVE, GOOGLE} from './pagina.js';
 import {APPS} from './apps.js';
 import {VERSIONES} from './versiones.js';
+export {Sala} from './sala.js';
 
 const TABLAS = [
   'CREATE TABLE IF NOT EXISTS sesiones(s TEXT PRIMARY KEY,u TEXT NOT NULL,ini INTEGER NOT NULL,ult INTEGER NOT NULL,seg INTEGER NOT NULL,disp TEXT NOT NULL,en TEXT NOT NULL)',
@@ -162,6 +163,13 @@ export default {
         if (!await pasa(p === '/t' ? env.TOPE : env.TOPE_LENTO, p + ip(r))) return json({ok: false}, 429, cors);
         const o = await leer(r), ok = !!o && await conTablas(db, () => p === '/t' ? visita(o, db) : comentario(o, db));
         return json({ok}, ok ? 200 : 400, cors);
+      }
+      if (p === '/sala') {
+        const u = new URL(r.url).searchParams, c = u.get('c') || '', rol = u.get('r');
+        if ((r.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ok: false}, 426);
+        if (!env.ORIGEN.split(',').includes(r.headers.get('origin') || '') || !/^[A-HJ-NP-Z2-9]{6}$/.test(c) || !(rol === 'cel' || rol === 'tv' && /^[A-HJ-NP-Z2-9]{16}$/.test(u.get('k') || ''))) return json({ok: false}, 403);
+        if (!await pasa(env.TOPE, 'sala' + ip(r))) return json({ok: false}, 429);
+        return env.SALAS.get(env.SALAS.idFromName(c)).fetch(r);
       }
       const k = env.PANEL_CLAVE || '', entrada = (msj, st, cuerpo) => pagina(ENTRADA.replace('__CUERPO__', () => cuerpo).replace('__MSJ__', msj), st);
       if (k.length < 12) return entrada('Falta la clave del panel, o tiene menos de 12 letras. Se cambia en Cloudflare: Workers, rumbo-panel, Configuración, Variables y secretos, PANEL_CLAVE.', 503, '');

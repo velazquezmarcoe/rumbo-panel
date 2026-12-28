@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   "vars": {"ORIGEN": "https://velazquezmarcoe.github.io", "GOOGLE_ID": "901096399905-qiclt030pmkoerk53d86vva1hp09ence.apps.googleusercontent.com"},
   "d1_databases": [{"binding": "DB", "database_name": "rumbo-panel", "database_id": "333ce40b-749e-41c3-ba7c-df80f35c2fce"}],
+  "durable_objects": {"bindings": [{"name": "SALAS", "class_name": "Sala"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Sala"]}],
   "ratelimits": [
     {"name": "TOPE", "namespace_id": "2101", "simple": {"limit": 300, "period": 60}},
     {"name": "TOPE_LENTO", "namespace_id": "2102", "simple": {"limit": 8, "period": 60}}

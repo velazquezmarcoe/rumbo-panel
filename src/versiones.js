@@ -1,5 +1,7 @@
 // Historial de versiones, de la más nueva a la más vieja. app: una de apps.js, o 'panel'.
 export const VERSIONES = [
+  {app: 'arca', v: '1.9', f: '2026-12-28', t: 'Jugar en la tele con el celular', c: ['Se escanea un código con el celular y se maneja la tele desde ahí: los botones, las respuestas y los nombres.', 'Pueden conectarse hasta 12 celulares a la vez.']},
+  {app: 'viaje', v: '1.8', f: '2026-12-28', t: 'Jugar en la tele con el celular', c: ['Se escanea un código con el celular y se maneja la tele desde ahí.', 'La conexión sigue al pasar a la trivia.']},
   {app: 'panel', v: '2.0', f: '2026-12-28', t: 'Ingreso con Google, apps por separado e historial', c: ['Se entra con la cuenta de Google.', 'Cada app se ve por separado o todas juntas.', 'Historial de versiones de cada app.']},
   {app: 'arca', v: '1.8', f: '2026-12-28', t: 'Autor y versión en el inicio', c: ['El inicio dice “Autor: MarcoV.” y qué versión se está usando.']},
   {app: 'viaje', v: '1.7', f: '2026-12-28', t: 'Autor y versión en el inicio', c: ['La bienvenida y el mapa dicen “Autor: MarcoV.” y qué versión se está usando.']},
