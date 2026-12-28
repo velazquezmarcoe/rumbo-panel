@@ -1,5 +1,7 @@
 // Historial de versiones, de la más nueva a la más vieja. app: una de apps.js, o 'panel'.
 export const VERSIONES = [
+  {app: 'arca', v: '2.1', f: '2026-12-28', t: 'Mensaje de Compartir más cercano', c: ['El mensaje empieza con “¡Hola! Estoy jugando a la trivia Rumbo al arca”.']},
+  {app: 'viaje', v: '1.10', f: '2026-12-28', t: 'Mensaje de Compartir más cercano', c: ['El mensaje empieza con “¡Hola! Estoy jugando a Rumbo y Propósito”.']},
   {app: 'arca', v: '2.0', f: '2026-12-28', t: 'Cada celular con su jugador, y botón Compartir', c: ['Con un solo celular se maneja toda la tele. Si se suma otro, cada uno elige quién es y responde desde el suyo.', 'Con varios celulares se puede jugar por turno o todos a la vez.', 'El primero que se conecta maneja los menús y puede pasarle el control a otro.', 'El celular muestra solo las opciones, con botones más claros y agrupados por jugador.', 'Botones Compartir e Instalar en el inicio.', 'Los animales se mueven y hacen su sonido al tocarlos, al elegirlos y al acertar. El arca también.']},
   {app: 'viaje', v: '1.9', f: '2026-12-28', t: 'Varios celulares y botón Compartir', c: ['Si hay más de un celular, cada uno elige quién es y al que le toca le aparecen los botones.', 'Botones Compartir e Instalar en la bienvenida y en el mapa.', 'El barco se mueve y suena al tocarlo.']},
   {app: 'panel', v: '2.1', f: '2026-12-28', t: 'Uso del celular como control', c: ['Muestra en cuántas sesiones se manejó la tele con uno o con varios celulares, y cuánto tiempo. Esos celulares no suman como aparatos.']},
