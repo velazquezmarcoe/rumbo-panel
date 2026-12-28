@@ -1,5 +1,8 @@
-// Servicio del panel. /t recibe visitas, /c comentarios, y el resto es la página de Marco, con clave.
-import {PANEL, ENTRADA} from './pagina.js';
+// Servicio del panel. /t recibe visitas, /c comentarios, y el resto es la página de Marco.
+// Se entra con la clave hasta vincular una cuenta de Google; desde ahí, solo con esa cuenta.
+import {PANEL, ENTRADA, CLAVE, GOOGLE} from './pagina.js';
+import {APPS} from './apps.js';
+import {VERSIONES} from './versiones.js';
 
 const TABLAS = [
   'CREATE TABLE IF NOT EXISTS sesiones(s TEXT PRIMARY KEY,u TEXT NOT NULL,ini INTEGER NOT NULL,ult INTEGER NOT NULL,seg INTEGER NOT NULL,disp TEXT NOT NULL,en TEXT NOT NULL)',
@@ -7,7 +10,8 @@ const TABLAS = [
   'CREATE INDEX IF NOT EXISTS ses_u ON sesiones(u,ini)',
   'CREATE TABLE IF NOT EXISTS lugares(s TEXT NOT NULL,l TEXT NOT NULL,seg INTEGER NOT NULL,PRIMARY KEY(s,l)) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS comentarios(id TEXT PRIMARY KEY,t INTEGER NOT NULL,en TEXT NOT NULL,disp TEXT NOT NULL,m INTEGER NOT NULL,txt TEXT NOT NULL,firma TEXT NOT NULL,pub INTEGER NOT NULL,leido INTEGER NOT NULL DEFAULT 0)',
-  'CREATE INDEX IF NOT EXISTS com_t ON comentarios(t)'
+  'CREATE INDEX IF NOT EXISTS com_t ON comentarios(t)',
+  'CREATE TABLE IF NOT EXISTS ajustes(k TEXT PRIMARY KEY,v TEXT NOT NULL)'
 ];
 // La primera vez no hay tablas: se crean solas y se repite el pedido.
 const conTablas = async (db, f) => {
@@ -17,7 +21,7 @@ const conTablas = async (db, f) => {
     return f();
   }
 };
-const ID = /^[a-z0-9]{12,32}$/, LUGAR = /^(arca|viaje|web):[a-z0-9-]{1,24}$/, DISP = ['cel', 'tab', 'pc', 'tv'];
+const ID = /^[a-z0-9]{12,32}$/, LUGAR = {test: x => { const m = /^([a-z]{2,12}):[a-z0-9-]{1,24}$/.exec(x); return !!m && (m[1] === 'web' || Object.hasOwn(APPS, m[1])); }}, DISP = ['cel', 'tab', 'pc', 'tv'];
 const DIA = 86400, HUSO = 10800; // Argentina: tres horas menos, todo el año
 const ahora = () => Math.floor(Date.now() / 1000);
 const ent = (x, max) => Number.isFinite(x) && x >= 0 ? Math.min(Math.round(x), max) : 0;
@@ -53,24 +57,37 @@ async function comentario(o, db) {
   return true;
 }
 
-async function datos(dias, db) {
+// Lo que cambia todo el tiempo: se pide cada 20 segundos y es barato.
+const enVivo = (db, app) => [
+  db.prepare("SELECT en,COUNT(DISTINCT u) n FROM sesiones WHERE ult>? AND en GLOB ? GROUP BY en ORDER BY n DESC").bind(ahora() - 120, app ? app + ':*' : '*'),
+  db.prepare('SELECT COUNT(*) n FROM comentarios WHERE leido=0 AND en GLOB ?').bind(app ? app + ':*' : '*')
+];
+async function vivo(app, db) {
+  const [a, b] = await db.batch(enVivo(db, app));
+  return {vivo: a.results, sin: b.results[0].n};
+}
+
+// app: una de APPS, o '' para todas. El nombre ya viene validado, por eso puede ir dentro de la consulta.
+async function datos(dias, app, db) {
   const n = ahora(), hoy = Math.floor((n - HUSO) / DIA) * DIA + HUSO, d0 = dias ? hoy - (dias - 1) * DIA : 0, dg = Math.max(d0, hoy - 89 * DIA);
-  const q = (s, ...v) => db.prepare(s).bind(...v);
+  const q = (s, ...v) => db.prepare(s).bind(...v), g = app ? app + ':*' : '*';
+  const S = app ? `(SELECT a.s,a.u,a.ini,a.ult,a.disp,(SELECT COALESCE(SUM(l.seg),0) FROM lugares l WHERE l.s=a.s AND l.l GLOB '${g}') seg FROM sesiones a WHERE a.en GLOB '${g}' OR EXISTS(SELECT 1 FROM lugares l WHERE l.s=a.s AND l.l GLOB '${g}'))` : 'sesiones';
+  const J = 'FROM sesiones x JOIN lugares l ON l.s=x.s WHERE x.ult>=?1 AND l.l GLOB ?2', mom = !!(app && APPS[app].momentos), D = " AND l.l GLOB '" + (mom ? app : 'x') + ":d[0-9]*-?'";
   const R = await db.batch([
-    q('SELECT en,disp,COUNT(DISTINCT u) n FROM sesiones WHERE ult>? GROUP BY en,disp ORDER BY n DESC', n - 120),
-    q('SELECT COUNT(DISTINCT u) u,COUNT(*) s,COALESCE(SUM(seg),0) seg,COALESCE(SUM(seg>=10),0) sl,COALESCE(SUM(CASE WHEN seg>=10 THEN seg END),0) segl FROM sesiones WHERE ult>=?', d0),
-    q('SELECT seg FROM sesiones WHERE ult>=?1 AND seg>=10 ORDER BY seg LIMIT 1 OFFSET (SELECT COUNT(*)/2 FROM sesiones WHERE ult>=?1 AND seg>=10)', d0),
-    q('SELECT COUNT(*) n FROM (SELECT u FROM sesiones GROUP BY u HAVING MIN(ini)>=?)', d0),
-    q(`SELECT date(ult-${HUSO},'unixepoch') d,COUNT(DISTINCT u) u,COUNT(*) s FROM sesiones WHERE ult>=? GROUP BY d ORDER BY d`, dg),
-    q('SELECT l.l,SUM(l.seg) seg,COUNT(DISTINCT x.u) u FROM sesiones x JOIN lugares l ON l.s=x.s WHERE x.ult>=? GROUP BY l.l', d0),
-    q("SELECT substr(l.l,-1) k,SUM(l.seg) seg,COUNT(DISTINCT x.u) u FROM sesiones x JOIN lugares l ON l.s=x.s WHERE x.ult>=? AND l.l GLOB 'viaje:d[0-9]*-?' GROUP BY k", d0),
-    q("SELECT CAST(substr(l.l,8) AS INTEGER) k,SUM(l.seg) seg,COUNT(DISTINCT x.u) u FROM sesiones x JOIN lugares l ON l.s=x.s WHERE x.ult>=? AND l.l GLOB 'viaje:d[0-9]*-?' GROUP BY k ORDER BY k", d0),
-    q('SELECT disp,COUNT(DISTINCT u) n FROM sesiones WHERE ult>=? GROUP BY disp ORDER BY n DESC', d0),
-    q('SELECT id,t,en,disp,m,txt,firma,pub,leido FROM comentarios ORDER BY t DESC LIMIT 200'),
-    q('SELECT COUNT(*) n FROM comentarios WHERE leido=0')
+    q(`SELECT COUNT(DISTINCT u) u,COUNT(*) s,COALESCE(SUM(seg),0) seg,COALESCE(SUM(seg>=10),0) sl,COALESCE(SUM(CASE WHEN seg>=10 THEN seg END),0) segl FROM ${S} WHERE ult>=?`, d0),
+    q(`SELECT seg FROM ${S} WHERE ult>=?1 AND seg>=10 ORDER BY seg LIMIT 1 OFFSET (SELECT COUNT(*)/2 FROM ${S} WHERE ult>=?1 AND seg>=10)`, d0),
+    q(`SELECT COUNT(*) n FROM (SELECT u FROM ${S} GROUP BY u HAVING MIN(ini)>=?)`, d0),
+    q(`SELECT date(ult-${HUSO},'unixepoch') d,COUNT(DISTINCT u) u,COUNT(*) s FROM ${S} WHERE ult>=? GROUP BY d ORDER BY d`, dg),
+    q(`SELECT l.l,SUM(l.seg) seg,COUNT(DISTINCT x.u) u ${J} GROUP BY l.l ORDER BY seg DESC LIMIT 400`, d0, g),
+    q(`SELECT substr(l.l,-1) k,SUM(l.seg) seg,COUNT(DISTINCT x.u) u ${J}${D} GROUP BY k`, d0, g),
+    q(`SELECT CAST(substr(l.l,instr(l.l,':')+2) AS INTEGER) k,SUM(l.seg) seg,COUNT(DISTINCT x.u) u ${J}${D} GROUP BY k ORDER BY k`, d0, g),
+    q(`SELECT substr(l.l,1,instr(l.l,':')-1) k,SUM(l.seg) seg,COUNT(DISTINCT x.u) u ${J} GROUP BY k ORDER BY seg DESC`, d0, g),
+    q(`SELECT disp,COUNT(DISTINCT u) n FROM ${S} WHERE ult>=? GROUP BY disp ORDER BY n DESC`, d0),
+    q('SELECT id,t,en,disp,m,txt,firma,pub,leido FROM comentarios WHERE en GLOB ? ORDER BY t DESC LIMIT 200', g),
+    ...enVivo(db, app)
   ]);
   const r = R.map(x => x.results);
-  return {t: n, desde: dg, hasta: hoy, vivo: r[0], res: r[1][0], med: r[2][0] ? r[2][0].seg : 0, nuevos: r[3][0].n, dias: r[4], lug: r[5], par: r[6], dia: r[7], disp: r[8], com: r[9], sin: r[10][0].n};
+  return {t: n, app, desde: dg, hasta: hoy, res: r[0][0], med: r[1][0] ? r[1][0].seg : 0, nuevos: r[2][0].n, dias: r[3], lug: r[4], par: r[5], dia: r[6], apps: r[7], disp: r[8], com: r[9], vivo: r[10], sin: r[11][0].n};
 }
 
 /* clave: la cookie lleva el vencimiento firmado con la misma clave, así cambiarla cierra todas las sesiones */
@@ -80,41 +97,95 @@ const firma = async (k, t) => {
   return [...new Uint8Array(await crypto.subtle.sign('HMAC', c, cod.encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
 };
 const igual = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < Math.min(a.length, b.length); i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-const adentro = async (r, k) => {
-  const m = /(?:^|; )panel=(\d+)\.([0-9a-f]{64})/.exec(r.headers.get('cookie') || '');
-  return !!m && +m[1] > ahora() && igual(m[2], await firma(k, 'panel.' + m[1]));
+const de64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+/* cuenta de Google vinculada. El sello la ata a la clave actual: si Marco pierde la cuenta, cambia PANEL_CLAVE en Cloudflare y vuelve a entrar con la clave nueva. */
+const dueno = async (db, k) => {
+  const f = await conTablas(db, () => db.prepare("SELECT v FROM ajustes WHERE k='dueno'").first());
+  if (!f) return '';
+  const [sub, sello] = f.v.split('.');
+  return igual(sello || '', await firma(k, 'dueno.' + sub)) ? sub : '';
 };
-const pagina = (h, st = 200, x = {}) => {
+const galleta = async (k, modo, sub) => {
+  const dur = (modo === 'g' ? 7 : 1) * DIA, v = ahora() + dur;
+  return `panel=${v}.${modo}.${await firma(k, `panel.${v}.${modo}.${sub}`)}; Path=/; Max-Age=${dur}; HttpOnly; Secure; SameSite=Strict`;
+};
+// con una cuenta vinculada, las sesiones abiertas con clave dejan de valer
+const adentro = async (r, k, sub) => {
+  const m = /(?:^|; )panel=(\d{1,12})\.([gc])\.([0-9a-f]{64})/.exec(r.headers.get('cookie') || '');
+  return !!m && +m[1] > ahora() && m[2] === (sub ? 'g' : 'c') && igual(m[3], await firma(k, `panel.${m[1]}.${m[2]}.${sub}`));
+};
+
+/* identidad de Google: firma, destinatario, emisor, vencimiento y número de un solo pedido */
+let llaves = {t: 0, k: []};
+const llave = async kid => {
+  const busca = () => llaves.k.find(x => x.kid === kid);
+  if (llaves.t < Date.now() || !busca() && llaves.t - Date.now() < 3300e3) {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+    if (!r.ok) throw new Error('certs ' + r.status);
+    const m = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
+    llaves = {t: Date.now() + Math.min(m ? +m[1] : 3600, 3600) * 1000, k: (await r.json()).keys || []};
+  }
+  return busca();
+};
+const numero = async k => { const v = ahora() + 900 + '-' + crypto.randomUUID().slice(0, 8); return v + '-' + await firma(k, 'num.' + v); };
+const quien = async (t, env, k) => {
+  const p = String(t || '').split('.');
+  if (p.length !== 3 || t.length > 4000) return '';
+  try {
+    const h = JSON.parse(new TextDecoder().decode(de64(p[0]))), o = JSON.parse(new TextDecoder().decode(de64(p[1])));
+    if (h.alg !== 'RS256' || o.aud !== env.GOOGLE_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(o.iss) || !(o.exp > ahora()) || !/^\d{5,40}$/.test(o.sub)) return '';
+    const n = /^((\d+)-[0-9a-f]{8})-([0-9a-f]{64})$/.exec(o.nonce || '');
+    if (!n || +n[2] < ahora() || !igual(n[3], await firma(k, 'num.' + n[1]))) return '';
+    const j = await llave(h.kid);
+    if (!j) return '';
+    const c = await crypto.subtle.importKey('jwk', {kty: j.kty, n: j.n, e: j.e, alg: 'RS256', ext: true}, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', c, de64(p[2]), cod.encode(p[0] + '.' + p[1])) ? o.sub : '';
+  } catch (e) { console.error('google', e && e.message); return ''; }
+};
+
+const G = 'https://accounts.google.com/gsi/';
+const pagina = (h, st = 200) => {
   const nonce = crypto.randomUUID().replace(/-/g, '');
-  return new Response(h.replaceAll('__N__', nonce), {status: st, headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'content-security-policy': `default-src 'none';style-src 'unsafe-inline';script-src 'nonce-${nonce}';connect-src 'self';img-src data:;form-action 'self';base-uri 'none';frame-ancestors 'none'`, ...x}});
+  return new Response(h.replaceAll('__N__', nonce), {status: st, headers: {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'strict-origin-when-cross-origin', 'cross-origin-opener-policy': 'same-origin-allow-popups', 'x-content-type-options': 'nosniff', 'content-security-policy': `default-src 'none';style-src 'unsafe-inline' ${G}style;script-src 'nonce-${nonce}' ${G}client;connect-src 'self' ${G};frame-src ${G};img-src data:;form-action 'self';base-uri 'none';frame-ancestors 'none'`}});
 };
-const entrada = (msj, st) => pagina(ENTRADA.replace('__MSJ__', msj), st);
+const boton = async (env, k, hacer) => GOOGLE.replace('__ID__', env.GOOGLE_ID || '').replace('__NUM__', await numero(k)).replaceAll('__HACER__', hacer);
+const conGoogle = env => /^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_ID || '');
 
 export default {
   async fetch(r, env) {
     const p = new URL(r.url).pathname, db = env.DB;
     try {
       if (p === '/t' || p === '/c') {
-        const de = r.headers.get('origin') || '', cors = {'access-control-allow-origin': env.ORIGEN, 'vary': 'Origin'};
-        if (r.method !== 'POST' || de !== env.ORIGEN) return json({ok: false}, 403, cors);
+        const de = r.headers.get('origin') || '', cors = {'access-control-allow-origin': env.ORIGEN.split(',').includes(de) ? de : env.ORIGEN.split(',')[0], 'vary': 'Origin'};
+        if (r.method !== 'POST' || !env.ORIGEN.split(',').includes(de)) return json({ok: false}, 403, cors);
         if (!await pasa(p === '/t' ? env.TOPE : env.TOPE_LENTO, p + ip(r))) return json({ok: false}, 429, cors);
         const o = await leer(r), ok = !!o && await conTablas(db, () => p === '/t' ? visita(o, db) : comentario(o, db));
         return json({ok}, ok ? 200 : 400, cors);
       }
-      const k = env.PANEL_CLAVE || '';
-      if (k.length < 12) return entrada('Falta la clave del panel, o tiene menos de 12 letras. Se cambia en Cloudflare: Workers, rumbo-panel, Configuración, Variables y secretos, PANEL_CLAVE.', 503);
-      if (p === '/entrar' && r.method === 'POST') {
-        if (!await pasa(env.TOPE_LENTO, 'clave' + ip(r))) return entrada('Demasiados intentos. Esperá un minuto y probá de nuevo.', 429);
+      const k = env.PANEL_CLAVE || '', entrada = (msj, st, cuerpo) => pagina(ENTRADA.replace('__CUERPO__', () => cuerpo).replace('__MSJ__', msj), st);
+      if (k.length < 12) return entrada('Falta la clave del panel, o tiene menos de 12 letras. Se cambia en Cloudflare: Workers, rumbo-panel, Configuración, Variables y secretos, PANEL_CLAVE.', 503, '');
+      // los pedidos que cambian algo tienen que salir del propio panel
+      if (r.method === 'POST' && r.headers.get('origin') !== new URL(r.url).origin) return json({ok: false}, 403);
+      const sub = await dueno(db, k), dentro = await adentro(r, k, sub);
+      if (p === '/entrar' && r.method === 'POST' && !sub) {
+        if (!await pasa(env.TOPE_LENTO, 'clave' + ip(r))) return entrada('Demasiados intentos. Esperá un minuto y probá de nuevo.', 429, CLAVE);
         const c = String((await r.formData()).get('clave') || '').slice(0, 200);
-        if (!igual(await firma(k, 'c' + c), await firma(k, 'c' + k))) return entrada('Esa clave no es. Probá de nuevo.', 401);
-        const v = ahora() + 60 * DIA;
-        return new Response(null, {status: 303, headers: {location: '/', 'set-cookie': `panel=${v}.${await firma(k, 'panel.' + v)}; Path=/; Max-Age=${60 * DIA}; HttpOnly; Secure; SameSite=Strict`}});
+        if (!igual(await firma(k, 'c' + c), await firma(k, 'c' + k))) return entrada('Esa clave no es. Probá de nuevo.', 401, CLAVE);
+        return new Response(null, {status: 303, headers: {location: '/', 'set-cookie': await galleta(k, 'c', '')}});
       }
-      if (!await adentro(r, k)) return p === '/' ? entrada('', 200) : json({ok: false}, 401);
-      if (p === '/') return pagina(PANEL);
+      if (p === '/google' && r.method === 'POST') {
+        if (!conGoogle(env) || !await pasa(env.TOPE_LENTO, 'google' + ip(r))) return json({ok: false}, 429);
+        const o = await leer(r), yo = o ? await quien(o.c, env, k) : '';
+        if (!yo || (sub ? !igual(yo, sub) : !dentro)) return json({ok: false}, 401);
+        if (!sub) await db.prepare("INSERT INTO ajustes(k,v) VALUES('dueno',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(yo + '.' + await firma(k, 'dueno.' + yo)).run();
+        return json({ok: true}, 200, {'set-cookie': await galleta(k, 'g', yo)});
+      }
+      if (!dentro) return p === '/' ? entrada('', 200, sub ? await boton(env, k, 'entrar') : CLAVE) : json({ok: false}, 401);
+      if (p === '/') return pagina(PANEL.replace('/*APPS*/', () => JSON.stringify(APPS)).replace('/*VERSIONES*/', () => JSON.stringify(VERSIONES)).replace('<!--AVISO-->', !sub && conGoogle(env) ? await boton(env, k, 'vincular') : ''));
       if (p === '/datos') {
-        const d = +new URL(r.url).searchParams.get('dias');
-        return json(await conTablas(db, () => datos([1, 7, 30].includes(d) ? d : 0, db)));
+        const u = new URL(r.url).searchParams, d = +u.get('dias'), a = u.get('app') || '', app = Object.hasOwn(APPS, a) ? a : '';
+        return json(await conTablas(db, () => u.has('vivo') ? vivo(app, db) : datos([1, 7, 30].includes(d) ? d : 0, app, db)));
       }
       if (r.method === 'POST' && (p === '/leido' || p === '/borrar')) {
         const o = await leer(r);
@@ -126,7 +197,7 @@ export default {
       return json({ok: false}, 404);
     } catch (e) {
       console.error(e && e.message);
-      return json({ok: false}, 500, p === '/t' || p === '/c' ? {'access-control-allow-origin': env.ORIGEN} : {});
+      return json({ok: false}, 500, p === '/t' || p === '/c' ? {'access-control-allow-origin': r.headers.get('origin') || ''} : {});
     }
   }
 };
