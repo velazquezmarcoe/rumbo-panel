@@ -1,7 +1,10 @@
-// Las apps del panel. Para sumar una: agregarla acá con su nombre, su dirección y el nombre de cada parte que mide.
+// Las apps del panel. Para sumar una: agregarla acá con su nombre, su dirección, el nombre de cada parte que mide,
+// los cuatro pasos de «Hasta dónde llegan» (con * y [0-9] como en GLOB) y los textos de los avisos.
 export const APPS = {
   arca: {
     n: 'Rumbo al arca', url: 'https://velazquezmarcoe.github.io/rumbo/arca/',
+    pasos: [{n: 'Abrieron la app'}, {n: 'Eligieron jugadores', l: ['jugadores', 'temas']}, {n: 'Empezaron a jugar', l: ['carrera', 'dinamica', 't-*']}, {n: 'Terminaron una partida', l: ['final']}],
+    textos: {empiezan: 'Empiezan a jugar', noEmpiezan: 'Abren, pero no empiezan a jugar', pEmpiezan: 'abrieron la app y no llegaron a jugar.', noTerminan: 'Empiezan, pero no terminan la partida', pTerminan: 'empezaron a jugar y no terminaron ninguna partida.'},
     lugares: {
       inicio: 'Inicio', jugadores: 'Elegir jugadores', temas: 'Elegir tema', carrera: 'Carrera al arca', dinamica: 'Dinámicas de grupo', final: 'Resultados',
       't-todo': 'Todo mezclado', 't-per': 'Personajes', 't-lib': 'Libros', 't-per-t': 'Todos los personajes', 't-per-a': 'De Adán a Moisés', 't-per-r': 'Jueces, reyes y profetas', 't-per-m': 'Mujeres de la Biblia', 't-per-j': 'Jesús y sus discípulos',
@@ -11,6 +14,8 @@ export const APPS = {
   },
   viaje: {
     n: 'Rumbo y Propósito', url: 'https://velazquezmarcoe.github.io/rumbo/viaje/',
+    pasos: [{n: 'Abrieron la app'}, {n: 'Anotaron a la familia', l: ['mapa']}, {n: 'Empezaron un día', l: ['d[0-9]*']}, {n: 'Terminaron un día', l: ['d[0-9]*-e']}],
+    textos: {empiezan: 'Empiezan un día', noEmpiezan: 'Abren, pero no empiezan un día', pEmpiezan: 'abrieron la app y no llegaron a empezar un día.', noTerminan: 'Empiezan un día y no lo terminan', pTerminan: 'empezaron un día y no terminaron ninguno.'},
     lugares: {mapa: 'Mapa del viaje', bienvenida: 'Bienvenida', viaje: 'Navegación entre islas', repaso: 'Repaso semanal', bitacora: 'Bitácora y ajustes', recuerdo: 'Recuerdo final'},
     // las partes de cada día se miden como d<día>-<letra>
     momentos: {v: 'Versículo', k: 'Palabra clave', r: 'Historias', f: 'Pregunta flash', m: 'Micro-desafío', l: 'Lectura bíblica', q: 'Preguntas para charlar', o: 'Oración', x: 'Reto sin pantallas', g: 'Juego del día', z: 'Quiz y repaso', e: 'Cierre del día', i: 'Elegir cómo hacerlo'}
