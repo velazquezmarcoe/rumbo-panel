@@ -5,6 +5,7 @@ import {APPS} from './apps.js';
 import {VERSIONES} from './versiones.js';
 import {REGLAS, luces, avisos, salud} from './reglas.js';
 import {PREGUNTAS} from './preguntas.js';
+import {TABLAS_IG, repasa, estado, prende} from './instagram.js';
 export {Sala} from './sala.js';
 
 const TABLAS = [
@@ -28,7 +29,8 @@ const TABLAS = [
   'CREATE TABLE IF NOT EXISTS preguntas(k TEXT PRIMARY KEY,bien INTEGER NOT NULL,mal INTEGER NOT NULL,tiempo INTEGER NOT NULL) WITHOUT ROWID',
   // la pregunta de un toque al terminar una partida o un día
   'CREATE TABLE IF NOT EXISTS opiniones(id TEXT PRIMARY KEY,t INTEGER NOT NULL,en TEXT NOT NULL,disp TEXT NOT NULL,m INTEGER NOT NULL)',
-  'CREATE INDEX IF NOT EXISTS opi_t ON opiniones(t)'
+  'CREATE INDEX IF NOT EXISTS opi_t ON opiniones(t)',
+  ...TABLAS_IG
 ];
 // La primera vez no hay tablas: se crean solas y se repite el pedido.
 const conTablas = async (db, f) => {
@@ -237,6 +239,10 @@ const boton = async (env, k, hacer) => GOOGLE.replace('__ID__', env.GOOGLE_ID ||
 const conGoogle = env => /^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_ID || '');
 
 export default {
+  // cada dos minutos: respuestas de Instagram
+  async scheduled(ev, env) {
+    try { await conTablas(env.DB, () => repasa(env, env.DB)); } catch (e) { console.error('instagram', e && e.message); }
+  },
   async fetch(r, env) {
     const p = new URL(r.url).pathname, db = env.DB;
     try {
@@ -295,6 +301,12 @@ export default {
         if (!o || !FECHA.test(o.f) || medianoche(o.f) > ahora()) return json({ok: false}, 400);
         await conTablas(db, () => db.prepare("INSERT INTO opciones(k,v) VALUES('desde',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(o.f).run());
         return json({ok: true});
+      }
+      if (p === '/ig') {
+        if (r.method === 'GET') return json(await conTablas(db, () => estado(env, db)));
+        const o = await leer(r);
+        if (!o || r.method !== 'POST') return json({ok: false}, 400);
+        return json(await conTablas(db, () => prende(env, db, !!o.v)));
       }
       if (r.method === 'POST' && p === '/salir') return new Response(null, {status: 303, headers: {location: '/', 'set-cookie': 'panel=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
       return json({ok: false}, 404);

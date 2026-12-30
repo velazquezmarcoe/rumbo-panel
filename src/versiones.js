@@ -1,5 +1,7 @@
 // Historial de versiones, de la más nueva a la más vieja. app: una de apps.js, o 'panel'.
 export const VERSIONES = [
+  {app: 'viaje', v: '2.3', f: '2026-12-30', t: 'Arreglos en la tele', c: ['El repaso de la semana vuelve a responder: antes se abría sobre el mapa y no se podía elegir ninguna respuesta.', 'El repaso pregunta solo por los días que ya hicieron.', 'En 14 juegos, lo que se elige ya no se achica ni se corta, y el botón de abajo queda siempre a la vista.', 'Con puntero, el botón señalado se marca mejor.', 'Abre más rápido: el mapa se ve enseguida y los botones responden mientras se termina de preparar.']},
+  {app: 'panel', v: '3.2', f: '2026-12-30', t: 'Respuestas de Instagram', c: ['Cuando alguien comenta ARCA en una publicación, le manda el enlace del juego por privado y le avisa abajo del comentario.', 'Se prende y se apaga desde el panel, que muestra cuántos enlaces mandó y si algo falla.']},
   {app: 'arca', v: '2.3', f: '2026-12-29', t: 'Derechos de los textos bíblicos', c: ['“Cómo se juega” muestra el aviso oficial de la Reina-Valera 1960.']},
   {app: 'viaje', v: '2.2', f: '2026-12-29', t: 'Derechos de los textos bíblicos', c: ['La Guía muestra los avisos oficiales de las tres traducciones.']},
   {app: 'viaje', v: '2.1', f: '2026-12-29', t: 'Motor de la camioneta más suave', c: ['La camioneta ya no suena a moto: ahora es un auto que pasa tranquilo por un camino de tierra, más bajo y más grave.']},

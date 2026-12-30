@@ -3,6 +3,7 @@
   "name": "rumbo-panel",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  "triggers": {"crons": ["*/2 * * * *"]},
   "vars": {"ORIGEN": "https://velazquezmarcoe.github.io", "GOOGLE_ID": "901096399905-qiclt030pmkoerk53d86vva1hp09ence.apps.googleusercontent.com"},
   "d1_databases": [{"binding": "DB", "database_name": "rumbo-panel", "database_id": "333ce40b-749e-41c3-ba7c-df80f35c2fce"}],
   "durable_objects": {"bindings": [{"name": "SALAS", "class_name": "Sala"}]},
