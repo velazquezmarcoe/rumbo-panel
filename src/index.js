@@ -149,7 +149,7 @@ async function datos(dias, app, db) {
     q('SELECT m.u,m.t,(SELECT x.disp FROM sesiones x WHERE x.u=m.u ORDER BY x.ult DESC LIMIT 1) disp,(SELECT MAX(x.ult) FROM sesiones x WHERE x.u=m.u) ult FROM mios m ORDER BY m.t DESC LIMIT 50'),
     ...enVivo(db, app)
   ]);
-  // el semáforo de las dos apps se calcula siempre: los avisos de «Todas» salen de ahí
+  // el semáforo de todas las apps se calcula siempre: los avisos de «Todas» salen de ahí
   const K = Object.keys(APPS).filter(k => !app || k === app), A = await db.batch(K.flatMap(k => {
     const s = de(k), fin4 = APPS[k].pasos[3].l.map(x => `l.l GLOB '${k}:${x}'`).join(' OR ');
     return [
@@ -157,19 +157,19 @@ async function datos(dias, app, db) {
       q(vuelta(hoy, 8, 14, s)), q(vuelta(hoy, 15, 21, s)),
       q(`SELECT en,COUNT(*) n FROM ${s} x WHERE ult>=? AND seg>=${min} AND en GLOB '${k}:*' AND NOT EXISTS(SELECT 1 FROM lugares l WHERE l.s=x.s AND (${fin4})) GROUP BY en ORDER BY n DESC,en`, d0),
       q(`SELECT COUNT(*) n FROM ${s} WHERE ult>=? AND seg<${min}`, d0),
-      q(APPS[k].momentos ? `SELECT CAST(substr(l.l,${k.length + 3}) AS INTEGER) d,COUNT(DISTINCT x.u) n FROM ${B} x JOIN lugares l ON l.s=x.s WHERE l.l GLOB '${k}:d[0-9]*-e' GROUP BY d ORDER BY d` : 'SELECT 1 d,0 n WHERE 0'),
+      q(APPS[k].momentos ? `SELECT CAST(substr(l.l,${k.length + 3}) AS INTEGER) d,COUNT(DISTINCT x.u) n FROM ${B} x JOIN lugares l ON l.s=x.s WHERE l.l GLOB '${k}:d[0-9]*-e' GROUP BY d ORDER BY d` : APPS[k].logro ? `SELECT 1 d,COUNT(DISTINCT x.u) n FROM ${B} x JOIN lugares l ON l.s=x.s WHERE x.ult>=? AND l.l='${k}:${APPS[k].logro.l}'` : 'SELECT 1 d,0 n WHERE 0', ...(APPS[k].logro ? [d0] : [])),
       q(`SELECT x.disp,x.u,x.ult,h.v,h.abrir,h.toque,EXISTS(SELECT 1 FROM errores e WHERE e.s=x.s AND e.l GLOB '${k}:*') er FROM ${B} x JOIN salud h ON h.s=x.s AND h.a='${k}' WHERE x.ult>=? ORDER BY x.ult DESC LIMIT 20000`, hoy - 29 * DIA),
       q(`SELECT e.x,e.l,e.v,x.disp,x.u,SUM(e.n) n,MAX(e.t) t FROM ${B} x JOIN errores e ON e.s=x.s WHERE x.ult>=? AND e.l GLOB '${k}:*' GROUP BY e.x,e.l,e.v,x.disp,x.u ORDER BY t DESC LIMIT 500`, hoy - 6 * DIA)
     ];
   }));
   const luz = K.map((k, i) => {
-    const [h, a, p, v, w, van, solo, via, sa, er] = A.slice(i * 10, i * 10 + 10).map(x => x.results), H = suma(h), V = [v[0].v, v[0].t], sal = salud(sa.filter(x => x.ult >= hoy - 6 * DIA));
+    const [h, a, p, v, w, van, solo, via, sa, er] = A.slice(i * 10, i * 10 + 10).map(x => x.results), H = suma(h), V = [v[0].v, v[0].t], act = (VERSIONES.find(x => x.app === k) || {}).v, sal = salud(sa.filter(x => x.ult >= hoy - 6 * DIA), act);
     // antes y después de cada actualización, con los últimos 30 días
     const ver = [...new Set(sa.map(x => x.v))].sort((x, y) => { const p = x.split('.'), q = y.split('.'); return q[0] - p[0] || q[1] - p[1] || (q[2] || 0) - (p[2] || 0); }).slice(0, 6).map(v => ({v, s: salud(sa.filter(x => x.v === v))}));
     // un mismo error se junta, venga del aparato que venga
     const M = new Map();
     for (const e of er) { const m = M.get(e.x) || {x: e.x, n: 0, t: 0, l: {}, v: {}, d: {}}; m.n += e.n; m.t = Math.max(m.t, e.t); m.l[e.l] = (m.l[e.l] || 0) + e.n; if (e.v) m.v[e.v] = 1; (m.d[e.disp] = m.d[e.disp] || {})[e.u] = 1; M.set(e.x, m); }
-    const fal = [...M.values()].map(m => ({...m, v: Object.keys(m.v), d: Object.fromEntries(Object.entries(m.d).map(([k, u]) => [k, Object.keys(u).length])), l: Object.entries(m.l).sort((x, y) => y[1] - x[1]).map(x => x[0]).slice(0, 3)})).sort((x, y) => y.n - x.n).slice(0, 12);
+    const fal = [...M.values()].map(m => ({...m, ya: !!act && !m.v[act], v: Object.keys(m.v), d: Object.fromEntries(Object.entries(m.d).map(([k, u]) => [k, Object.keys(u).length])), l: Object.entries(m.l).sort((x, y) => y[1] - x[1]).map(x => x[0]).slice(0, 3)})).sort((x, y) => y.n - x.n).slice(0, 12);
     return {k, h: H, vh: V, sal, ver, fal, luces: luces(APPS[k], H, suma(a), V, [w[0].v, w[0].t], sal), pasos: suma(p), van, solo: solo[0].n, via};
   });
   const r = R.map(x => x.results);

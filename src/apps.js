@@ -12,6 +12,14 @@ export const APPS = {
       't-ani': 'Animales', 't-mil': 'Milagros', 't-par': 'Parábolas', 't-fra': '¿Quién lo dijo?', 't-lug': 'Lugares', 't-num': 'Números'
     }
   },
+  reto: {
+    n: 'Reto del día', url: 'https://velazquezmarcoe.github.io/rumbo/reto/',
+    pasos: [{n: 'Abrieron el reto'}, {n: 'Contestaron una', l: ['p2']}, {n: 'Contestaron dos', l: ['p[345]']}, {n: 'Terminaron las cinco', l: ['fin', 'desafio']}],
+    // algo que hacen algunos de los que terminan: se cuenta aparte de los pasos
+    logro: {l: 'desafio', n: 'Desafiaron a alguien'},
+    textos: {empiezan: 'Siguen jugando', noEmpiezan: 'Abren el reto y lo dejan enseguida', pEmpiezan: 'abrieron el reto y no contestaron dos preguntas.', noTerminan: 'Empiezan el reto y no lo terminan', pTerminan: 'contestaron dos preguntas y no terminaron el reto.'},
+    lugares: {p1: 'Pregunta 1', p2: 'Pregunta 2', p3: 'Pregunta 3', p4: 'Pregunta 4', p5: 'Pregunta 5', fin: 'Resultado', desafio: 'Desafiar a alguien'}
+  },
   viaje: {
     n: 'Rumbo y Propósito', url: 'https://velazquezmarcoe.github.io/rumbo/viaje/',
     pasos: [{n: 'Abrieron la app'}, {n: 'Anotaron a la familia', l: ['mapa']}, {n: 'Empezaron un día', l: ['d[0-9]*']}, {n: 'Terminaron un día', l: ['d[0-9]*-e']}],

@@ -11,7 +11,7 @@ export const REGLAS = {
   // «Anda bien»: hasta bien = «Bien»; hasta atencion = «Atención»; más = «Mal». Los dos primeros, en milisegundos, siguen lo que recomienda Google.
   abrir: {bien: 2500, atencion: 4000},
   responder: {bien: 200, atencion: 500},
-  errores: {bien: 2, atencion: 5}, // porcentaje de sesiones con algún error
+  errores: {bien: 2, atencion: 5}, // porcentaje de sesiones con algún error, en la versión publicada. Con una sola sesión, a lo sumo «Atención»
   preguntas: 20      // respuestas que necesita una pregunta para aparecer en «Preguntas que más se fallan»
 };
 export const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -27,17 +27,18 @@ const nota = (k, a, b, x, y) => b < REGLAS.minimo
 const ORDEN = ['tv', 'cel', 'pc', 'tab'], hasta = (k, x) => x <= REGLAS[k].bien ? 'ok' : x <= REGLAS[k].atencion ? 'at' : 'mal', PEOR = {no: 0, ok: 1, at: 2, mal: 3};
 // el valor que no superan 3 de cada 4 sesiones, redondeado como se muestra
 const tres = (L, r) => L.length ? Math.round([...L].sort((a, b) => a - b)[Math.ceil(L.length * .75) - 1] / r) * r : null;
-export function salud(F) {
+// V: la versión publicada. Los errores se juzgan solo con esa, para no marcar lo que ya se corrigió; ne son sus sesiones
+export function salud(F, V) {
   return ORDEN.map(d => {
-    const X = F.filter(x => x.disp === d), A = X.filter(x => x.abrir !== null).map(x => x.abrir), T = X.filter(x => x.toque !== null).map(x => x.toque), E = X.filter(x => x.er).length, u = f => new Set(X.filter(f).map(x => x.u)).size, m = REGLAS.minimo;
+    const X = F.filter(x => x.disp === d), A = X.filter(x => x.abrir !== null).map(x => x.abrir), T = X.filter(x => x.toque !== null).map(x => x.toque), C = V ? X.filter(x => x.v === V) : X, E = C.filter(x => x.er).length, u = f => new Set(X.filter(f).map(x => x.u)).size, m = REGLAS.minimo;
     const abrir = tres(A, 100), toque = tres(T, 10);
-    return {d, n: X.length, abrir, toque, er: E, ea: A.length < m ? 'no' : hasta('abrir', abrir), et: T.length < m ? 'no' : hasta('responder', toque), ee: X.length < m ? 'no' : hasta('errores', pct(E, X.length)),
-      ua: u(x => x.abrir > REGLAS.abrir.bien), ut: u(x => x.toque > REGLAS.responder.bien), ue: u(x => x.er)};
+    return {d, n: X.length, ne: C.length, abrir, toque, er: E, ea: A.length < m ? 'no' : hasta('abrir', abrir), et: T.length < m ? 'no' : hasta('responder', toque), ee: C.length < m ? 'no' : E === 1 && hasta('errores', pct(E, C.length)) === 'mal' ? 'at' : hasta('errores', pct(E, C.length)),
+      ua: u(x => x.abrir > REGLAS.abrir.bien), ut: u(x => x.toque > REGLAS.responder.bien), ue: new Set(C.filter(x => x.er).map(x => x.u)).size};
   }).filter(x => x.n);
 }
 const NOM = {tv: 'televisores', cel: 'celulares', pc: 'computadoras', tab: 'tablets'}, coma = (n, d) => n.toFixed(d).replace('.', ',');
 export const seg = {abrir: x => coma(x / 1000, 1) + ' s', toque: x => coma(x / 1000, 2) + ' s'};
-const frases = x => [x.ea !== 'ok' && x.ea !== 'no' && [x.ea, `En ${NOM[x.d]} abre en ${seg.abrir(x.abrir)}.`], x.et !== 'ok' && x.et !== 'no' && [x.et, `En ${NOM[x.d]} responde en ${seg.toque(x.toque)}.`], x.ee !== 'ok' && x.ee !== 'no' && [x.ee, `En ${NOM[x.d]} hubo errores en ${x.er} de ${x.n} sesiones.`]].filter(Boolean);
+const frases = x => [x.ea !== 'ok' && x.ea !== 'no' && [x.ea, `En ${NOM[x.d]} abre en ${seg.abrir(x.abrir)}.`], x.et !== 'ok' && x.et !== 'no' && [x.et, `En ${NOM[x.d]} responde en ${seg.toque(x.toque)}.`], x.ee !== 'ok' && x.ee !== 'no' && [x.ee, `En ${NOM[x.d]} hubo errores en ${x.er} de ${x.ne} sesiones.`]].filter(Boolean);
 // toma el peor resultado de cualquier tipo de aparato que tenga datos
 function anda(S) {
   const todos = S.flatMap(x => [x.ea, x.et, x.ee]), e = todos.reduce((a, b) => PEOR[b] > PEOR[a] ? b : a, 'no');
@@ -67,7 +68,7 @@ export function avisos(L, apps) {
       if (!x) continue;
       const otro = c === 'ee' ? null : sal.filter(y => y.d !== x.d && y[c] !== 'no').sort((y, z) => y[m] - z[m])[0], R = REGLAS[{ea: 'abrir', et: 'responder'}[c]];
       o.push({app: k, e: x[c], n: X.reduce((s, y) => s + y[u], 0), luz: 'anda', t: `En ${NOM[x.d]} ${t}`, ir: 'sal-' + k, ver: c === 'ee' ? 'Ver los errores' : 'Ver cada aparato',
-        p: c === 'ee' ? `Hubo errores en ${x.er} de ${x.n} sesiones.` : `${seg[m](x[m])}${otro ? `, contra ${seg[m](otro[m])} en ${NOM[otro.d]}` : ''}. Lo recomendado es ${seg[m](R.bien)} o menos.`});
+        p: c === 'ee' ? `Hubo errores en ${x.er} de ${x.ne} sesiones.` : `${seg[m](x[m])}${otro ? `, contra ${seg[m](otro[m])} en ${NOM[otro.d]}` : ''}. Lo recomendado es ${seg[m](R.bien)} o menos.`});
     }
     for (const l of luces) {
     if (l.k === 'anda' || l.e !== 'mal' && l.e !== 'at') continue;
