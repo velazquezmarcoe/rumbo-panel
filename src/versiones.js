@@ -1,5 +1,6 @@
 // Historial de versiones, de la más nueva a la más vieja. app: una de apps.js, o 'panel'.
 export const VERSIONES = [
+  {app: 'reto', v: '1.1', f: '2026-12-31', t: 'Jonás, igual que en el reel', c: ['El 2 de enero, la primera pregunta muestra las mismas opciones que el reel de Jonás: ballena, gran pez, tiburón y cocodrilo.']},
   {app: 'reto', v: '1.0', f: '2026-12-31', t: 'Reto del día', c: ['Cinco preguntas de la Biblia por día, las mismas para todos. El enlace abre directo en la primera.', 'Cada respuesta pinta una franja del arcoíris y muestra la cita.', 'Al terminar se puede desafiar a alguien, con el resultado y sin contar las respuestas.', 'Cierra con un versículo y una pregunta para charlar.', 'El día que sale un reel, abre con la misma pregunta.']},
   {app: 'arca', v: '2.4', f: '2026-12-31', t: 'Inicio más claro y Reto de hoy', c: ['El inicio destaca una sola opción para empezar. Cada forma de jugar explica qué es, y lo que se usa poco está en «Más opciones».', 'El inicio de la trivia y la página principal llevan al Reto del día.', 'Si se corta internet mientras bajan los sonidos de los animales, los vuelve a pedir.']},
   {app: 'viaje', v: '2.4', f: '2026-12-31', t: 'Sonidos más seguros', c: ['Si se corta internet mientras bajan los sonidos, los vuelve a pedir.']},
