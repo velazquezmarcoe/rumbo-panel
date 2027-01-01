@@ -3,9 +3,18 @@
 // Empieza apagado y se prende desde el panel. No guarda nombres ni textos: solo el número de cada comentario ya contestado.
 export const TEXTOS = {
   palabra: 'ARCA',
-  privado: '¡Hola! Acá tenés Rumbo al arca, gratis y para jugar en familia: https://velazquezmarcoe.github.io/rumbo/\nEste mensaje es automático. Si me escribís, te respondo yo. Marco',
+  privado: '¡Hola! Acá tenés Rumbo al arca, gratis y para jugar en familia. Tocá y jugá: {enlace}\nEste mensaje es automático. Si me escribís, te respondo yo. Marco',
   publico: '¡Te lo mandé por privado! 🙌 Si no lo ves, fijate en Solicitudes.'
 };
+// Cada publicación manda el enlace que abre jugando lo que se ve en ese video. Se reconoce por el día en que salió, en hora de Argentina.
+// Para sumar un reel: agregar un renglón. Las publicaciones que no están acá mandan el enlace para jugar ya.
+const SITIO = 'https://velazquezmarcoe.github.io/rumbo/';
+export const ENLACES = {'2026-12-30': 'noe', '2027-01-02': 'jonas', '2027-01-03': 'llena', '2027-01-05': 'reyes', '2027-01-08': 'sanson'};
+export const enlace = ts => {
+  const t = Date.parse(String(ts || '').replace(/\+0000$/, 'Z')), d = t ? new Date(t - 3 * 36e5).toISOString().slice(0, 10) : '';
+  return SITIO + (Object.hasOwn(ENLACES, d) ? ENLACES[d] : 'ya') + '/';
+};
+export const privado = ts => TEXTOS.privado.replace('{enlace}', enlace(ts));
 export const TABLAS_IG = [
   'CREATE TABLE IF NOT EXISTS ig(k TEXT PRIMARY KEY,v TEXT NOT NULL)',
   // ok: 0 sin contestar, 1 contestado. n: intentos. e: por qué falló
@@ -54,13 +63,13 @@ const renueva = async (env, db, p) => {
 const cuenta = async tok => { const x = await pide(tok, 'me?fields=user_id,username'), o = Array.isArray(x.data) ? x.data[0] || {} : x; if (!o.username) throw new Falla(0, 'sin cuenta'); return o; };
 const motivo = e => e instanceof Falla ? e.c + ' ' + e.message : e && e.name === 'TimeoutError' ? '0 tardó demasiado' : '0 sin conexión';
 
-async function contesta(tok, yo, c, db) {
+async function contesta(tok, yo, c, db, texto) {
   const n = ahora();
   // se anota antes de mandar: así un mismo comentario nunca se contesta dos veces
   const mio = await db.prepare('INSERT INTO ig_com(id,t,ok,n,e) VALUES(?1,?2,0,1,?3) ON CONFLICT(id) DO UPDATE SET t=?2,n=n+1 WHERE ok=0 AND n<?4 AND t<?2-600 RETURNING id').bind(c.id, n, 'enviando', INTENTOS).first();
   if (!mio) return 0;
   try {
-    await pide(tok, yo.user_id + '/messages', {recipient: {comment_id: c.id}, message: {text: TEXTOS.privado}});
+    await pide(tok, yo.user_id + '/messages', {recipient: {comment_id: c.id}, message: {text: texto}});
   } catch (e) {
     await db.prepare('UPDATE ig_com SET e=? WHERE id=?').bind(motivo(e), c.id).run();
     if (e.c === 190) throw e;
@@ -78,7 +87,7 @@ export async function repasa(env, db) {
   if (!p) { await pon(db, 'estado', ahora() + ' 190 falta el permiso'); return 'sin permiso'; }
   try {
     p = await renueva(env, db, p);
-    const yo = await cuenta(p.tok), M = (await pide(p.tok, 'me/media?fields=id,comments_count&limit=' + POSTS)).data || [];
+    const yo = await cuenta(p.tok), M = (await pide(p.tok, 'me/media?fields=id,comments_count,timestamp&limit=' + POSTS)).data || [];
     const vistos = JSON.parse(await lee(db, 'vistos') || '{}'), todo = Math.floor(ahora() / 120) % 5 === 0, sig = {};
     let hechos = 0;
     for (const m of M) {
@@ -91,7 +100,7 @@ export async function repasa(env, db) {
         const t = Date.parse(String(c.timestamp || '').replace(/\+0000$/, 'Z')) / 1000;
         if (!c.id || !(t >= desde) || t < ahora() - 6.5 * DIA || c.username === yo.username || !esPalabra(c.text)) continue;
         if (hechos >= POR_VEZ) { falta = true; break; }
-        hechos += await contesta(p.tok, yo, c, db);
+        hechos += await contesta(p.tok, yo, c, db, privado(m.timestamp));
       }
       sig[m.id] = falta ? -1 : k;
     }
@@ -109,7 +118,7 @@ export async function repasa(env, db) {
 export async function estado(env, db) {
   const [a, b] = await db.batch([db.prepare("SELECT k,v FROM ig WHERE k IN('prendido','cuenta','estado')"), db.prepare("SELECT COALESCE(SUM(ok=1),0) si,COALESCE(SUM(ok=0),0) no,(SELECT e FROM ig_com WHERE e<>'' AND e<>'enviando' ORDER BY t DESC LIMIT 1) e FROM ig_com")]);
   const o = Object.fromEntries(a.results.map(x => [x.k, x.v])), [t, ...m] = (o.estado || '').split(' ');
-  return {permiso: !!String(env.IG_TOKEN || '').trim(), on: +(o.prendido || 0) > 0, cuenta: o.cuenta || '', t: +t || 0, m: m.join(' '), ...b.results[0], textos: TEXTOS};
+  return {permiso: !!String(env.IG_TOKEN || '').trim(), on: +(o.prendido || 0) > 0, cuenta: o.cuenta || '', t: +t || 0, m: m.join(' '), ...b.results[0], textos: {...TEXTOS, privado: TEXTOS.privado.replace('{enlace}', SITIO + '(juego del video)/')}};
 }
 /* al prender se comprueba el permiso, y se contesta solo lo que comenten desde ese momento */
 export async function prende(env, db, si) {

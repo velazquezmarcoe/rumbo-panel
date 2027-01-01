@@ -7,6 +7,7 @@ export const APPS = {
     textos: {empiezan: 'Empiezan a jugar', noEmpiezan: 'Abren, pero no empiezan a jugar', pEmpiezan: 'abrieron la app y no llegaron a jugar.', noTerminan: 'Empiezan, pero no terminan la partida', pTerminan: 'empezaron a jugar y no terminaron ninguna partida.'},
     lugares: {
       inicio: 'Inicio', jugadores: 'Elegir jugadores', temas: 'Elegir tema', carrera: 'Carrera al arca', dinamica: 'Dinámicas de grupo', final: 'Resultados',
+      'desde-noe': 'Entraron por el reel de Noé', 'desde-jonas': 'Entraron por el reel de Jonás', 'desde-reyes': 'Entraron por el reel de los Reyes', 'desde-sanson': 'Entraron por el reel de Sansón', 'desde-ya': 'Entraron por el enlace para jugar ya',
       't-todo': 'Todo mezclado', 't-per': 'Personajes', 't-lib': 'Libros', 't-per-t': 'Todos los personajes', 't-per-a': 'De Adán a Moisés', 't-per-r': 'Jueces, reyes y profetas', 't-per-m': 'Mujeres de la Biblia', 't-per-j': 'Jesús y sus discípulos',
       't-lib-t': 'Toda la Biblia', 't-lib-a': 'Antiguo Testamento', 't-lib-n': 'Nuevo Testamento', 't-lib-l': 'Pentateuco', 't-lib-h': 'Libros históricos', 't-lib-s': 'Poéticos y de sabiduría', 't-lib-p': 'Profetas', 't-lib-e': 'Evangelios', 't-lib-c': 'Hechos y cartas',
       't-ani': 'Animales', 't-mil': 'Milagros', 't-par': 'Parábolas', 't-fra': '¿Quién lo dijo?', 't-lug': 'Lugares', 't-num': 'Números'
@@ -19,6 +20,13 @@ export const APPS = {
     logro: {l: 'desafio', n: 'Desafiaron a alguien'},
     textos: {empiezan: 'Siguen jugando', noEmpiezan: 'Abren el reto y lo dejan enseguida', pEmpiezan: 'abrieron el reto y no contestaron dos preguntas.', noTerminan: 'Empiezan el reto y no lo terminan', pTerminan: 'contestaron dos preguntas y no terminaron el reto.'},
     lugares: {p1: 'Pregunta 1', p2: 'Pregunta 2', p3: 'Pregunta 3', p4: 'Pregunta 4', p5: 'Pregunta 5', fin: 'Resultado', desafio: 'Desafiar a alguien'}
+  },
+  llena: {
+    n: 'Llená el arca', url: 'https://velazquezmarcoe.github.io/rumbo/llena/',
+    pasos: [{n: 'Abrieron el juego'}, {n: 'Empezaron a jugar', l: ['juega', 'p1']}, {n: 'Llegaron a la mitad', l: ['p[6789]', 'p10']}, {n: 'Terminaron', l: ['fin', 'desafio']}],
+    logro: {l: 'desafio', n: 'Desafiaron a alguien'},
+    textos: {empiezan: 'Empiezan a jugar', noEmpiezan: 'Abren, pero no empiezan a jugar', pEmpiezan: 'abrieron el juego y no tocaron «Jugar».', noTerminan: 'Empiezan, pero no terminan la ronda', pTerminan: 'empezaron a jugar y no llegaron a las diez pistas.'},
+    lugares: {inicio: 'Inicio', juega: 'Empezar una ronda', ...Object.fromEntries(Array.from({length: 10}, (_, i) => ['p' + (i + 1), 'Pista ' + (i + 1)])), fin: 'Resultado', desafio: 'Desafiar a alguien'}
   },
   viaje: {
     n: 'Rumbo y Propósito', url: 'https://velazquezmarcoe.github.io/rumbo/viaje/',
